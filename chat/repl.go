@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"ragGO/llm"
+	"ragGO/rag"
 	"strings"
 	"sync"
 	"time"
@@ -17,7 +18,7 @@ type Options struct {
 	SystemPromptFile string
 }
 
-func RunREPL(ctx context.Context, client *llm.Client, opts Options) error {
+func RunREPL(ctx context.Context, client *llm.Client, retriever *rag.Retriever, opts Options) error {
 	in := bufio.NewScanner(os.Stdin)
 	in.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 
@@ -48,10 +49,23 @@ func RunREPL(ctx context.Context, client *llm.Client, opts Options) error {
 		}
 
 		history = append(history, llm.Message{Role: "user", Content: input})
-
 		spin := startSpinner("thinking")
 		var stopOnce sync.Once
-		reply, err := client.ChatStream(ctx, history, func(s string) {
+		turn := history
+		if retriever != nil {
+			contextText, retErr := retriever.Retrieve(ctx, history)
+			if retErr != nil {
+				fmt.Fprintln(os.Stderr, "retrieval error: ", retErr)
+			} else if contextText != "" {
+				turn = withInlineContext(history, contextText)
+			}
+		}
+
+		if len(turn) > 0 {
+			fmt.Fprintf(os.Stderr, "\nFinal Prompt:\n\n%s\n\n", turn[len(turn)-1])
+		}
+
+		reply, err := client.ChatStream(ctx, turn, func(s string) {
 			stopOnce.Do(spin.Stop)
 			fmt.Print(s)
 		})
@@ -61,15 +75,31 @@ func RunREPL(ctx context.Context, client *llm.Client, opts Options) error {
 
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "error: ", err)
-			// Roll back the user message so a retry doesn't
-			// double-post it and so the failed turn doesn't pollute
-			// future context.
 			history = history[:len(history)-1]
 			continue
 		}
 
 		history = append(history, reply)
 	}
+}
+
+func withInlineContext(history []llm.Message, contextText string) []llm.Message {
+	if len(history) == 0 || contextText == "" {
+		return history
+	}
+	last := history[len(history)-1]
+	if last.Role != "user" {
+		return history
+	}
+
+	out := make([]llm.Message, len(history))
+	copy(out, history)
+	out[len(out)-1] = llm.Message{
+		Role:    "user",
+		Content: contextText + "\n\n--- Question ---\n\n" + last.Content,
+	}
+
+	return out
 }
 
 type spinner struct {
