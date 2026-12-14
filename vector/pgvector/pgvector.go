@@ -72,14 +72,14 @@ func ensureExtension(ctx context.Context, dsn string) error {
 func (s *Store) migrate(ctx context.Context, dim int) error {
 	stmts := []string{
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS documents (
-			id TEXT PRIMARY KEY,
-    		content TEXT NOT NULL,
-      		metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
-        	embedding vector(%d) NOT NULL,
-         	created_at TIMESTAMPTZ NOT NULL DEFAULT now())
-          `, dim),
+			id   TEXT PRIMARY KEY,
+			content  TEXT NOT NULL,
+			metadata  JSONB NOT NULL DEFAULT '{}'::jsonb,
+			embedding  vector(%d) NOT NULL,
+			created_at   TIMESTAMPTZ NOT NULL DEFAULT now())
+			`, dim),
 		`CREATE INDEX IF NOT EXISTS documents_embedding_idx
-			ON documents USING hnsw (embedding vector_cosine_ops)`,
+			   ON documents USING hnsw (embedding vector_cosine_ops)`,
 	}
 	for _, q := range stmts {
 		if _, err := s.pool.Exec(ctx, q); err != nil {
@@ -114,9 +114,9 @@ func (s *Store) Upsert(ctx context.Context, docs []vector.Document) error {
 		INSERT INTO documents (id, content, metadata, embedding)
 		VALUES ($1, $2, $3, $4)
 		ON CONFLICT (id) DO UPDATE SET
-			content = EXCLUDE.content
-			metadata = EXCLUDE.metadata
-			embedding = EXCLUDE.embedding
+			content = EXCLUDED.content,
+			metadata = EXCLUDED.metadata,
+			embedding = EXCLUDED.embedding
 	`
 
 	for _, d := range docs {
