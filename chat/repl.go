@@ -13,12 +13,10 @@ import (
 	"time"
 )
 
-// Options configures a single REPL session.
 type Options struct {
 	SystemPromptFile string
 }
 
-// RunREPL drives an interactive chat session on stdin/stdout.
 func RunREPL(ctx context.Context, client *llm.Client, opts Options) error {
 	in := bufio.NewScanner(os.Stdin)
 	in.Buffer(make([]byte, 0, 64*1024), 1024*1024)
@@ -74,14 +72,12 @@ func RunREPL(ctx context.Context, client *llm.Client, opts Options) error {
 	}
 }
 
-// spinner renders a single-line animation on stdout until Stop is called.
 type spinner struct {
 	stop chan struct{}
 	done chan struct{}
 	once sync.Once
 }
 
-// startSpinner starts the spinner.
 func startSpinner(label string) *spinner {
 	s := &spinner{stop: make(chan struct{}), done: make(chan struct{})}
 	go func() {
@@ -105,13 +101,11 @@ func startSpinner(label string) *spinner {
 	return s
 }
 
-// Stop stops the spinner.
 func (s *spinner) Stop() {
 	s.once.Do(func() { close(s.stop) })
 	<-s.done
 }
 
-// seedHistory builds the initial conversation slice.
 func seedHistory(path string) ([]llm.Message, error) {
 	if path == "" {
 		return nil, nil

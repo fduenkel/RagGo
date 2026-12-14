@@ -1,41 +1,26 @@
-// Package config loads runtime configuration from environment variables.
 package config
 
 import (
 	"os"
+	"strconv"
 
 	"github.com/joho/godotenv"
 )
 
 type Config struct {
-	// BaseURL points at any OpenAI-compatible chat-completions
-	// server: api.openai.com, a local Ollama at :11434/v1, LM
-	// Studio, Groq, Together, vLLM, and so on. The wire protocol is
-	// the same; only the URL and model name change.
-	BaseURL string
-
-	// APIKey is sent as `Authorization: Bearer <key>` when non-empty.
-	// Local servers usually accept any value (or none); hosted
-	// providers require their own key.
-	APIKey string
-
-	// Model is the chat-completions model identifier. Defaults to
-	// gpt-4o-mini so a fresh OpenAI key works with no further setup.
-	Model string
-
-	// SystemPromptFile is the path to a text/markdown file whose
-	// contents become the conversation's system message. A missing
-	// file is silently treated as "no system prompt".
+	BaseURL          string
+	APIKey           string
+	Model            string
 	SystemPromptFile string
+	DatabaseURL      string
+	EmbeddingDim     int
+	EmbeddingBaseURL string
+	EmbeddingAPIKey  string
+	EmbeddingModel   string
+	IngestDir        string
+	ProcessedDir     string
 }
 
-// Load reads configuration from the environment
-// Supported variables:
-//
-//	OPENAI_BASE_URL     defaults to https://api.openai.com/v1
-//	OPENAI_API_KEY      no default; sent as a bearer token when set
-//	OPENAI_MODEL        defaults to gpt-4o-mini
-//	SYSTEM_PROMPT_FILE	no default
 func Load() Config {
 	_ = godotenv.Load()
 
@@ -44,15 +29,57 @@ func Load() Config {
 		APIKey:           os.Getenv("OPENAI_API_KEY"),
 		Model:            os.Getenv("OPENAI_MODEL"),
 		SystemPromptFile: os.Getenv("SYSTEM_PROMPT_FILE"),
+		DatabaseURL:      os.Getenv("DATABASE_URL"),
+		EmbeddingDim:     atoiOr(os.Getenv("EMBEDDING_DIM"), 0),
+		EmbeddingBaseURL: os.Getenv("EMBEDDING_BASE_URL"),
+		EmbeddingAPIKey:  os.Getenv("EMBEDDING_API_KEY"),
+		EmbeddingModel:   os.Getenv("EMBEDDING_MODEL"),
+		IngestDir:        os.Getenv("INGEST_DIR"),
+		ProcessedDir:     os.Getenv("PROCESSED_DIR"),
 	}
 
 	if cfg.BaseURL == "" {
-		cfg.BaseURL = "https://api.openai.com/v1"
+		cfg.BaseURL = "http://localhost:11434/v1"
 	}
 
 	if cfg.Model == "" {
-		cfg.Model = "gpt-4o-mini"
+		cfg.Model = "qwen3.5:4b"
+	}
+
+	if cfg.EmbeddingDim == 0 {
+		cfg.EmbeddingDim = 768
+	}
+
+	if cfg.EmbeddingBaseURL == "" {
+		cfg.EmbeddingBaseURL = cfg.BaseURL
+	}
+
+	if cfg.EmbeddingAPIKey == "" {
+		cfg.EmbeddingAPIKey = cfg.APIKey
+	}
+
+	if cfg.EmbeddingModel == "" {
+		cfg.EmbeddingModel = "nomic-embed-text"
+	}
+
+	if cfg.IngestDir == "" {
+		cfg.IngestDir = "./documents"
+	}
+
+	if cfg.ProcessedDir == "" {
+		cfg.ProcessedDir = "./documents/processed"
 	}
 
 	return cfg
+}
+
+func atoiOr(s string, fallback int) int {
+	if s == "" {
+		return fallback
+	}
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return fallback
+	}
+	return n
 }

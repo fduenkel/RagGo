@@ -1,10 +1,3 @@
-// Package llm wraps the subset of the OpenAI-compatible chat-completions
-// and embeddings APIs that this project needs, built on top of
-// github.com/openai/openai-go/v3.
-//
-// Swap models or providers by changing OPENAI_BASE_URL and the model
-// identifiers; no code changes required. The SDK honors any base URL
-// that speaks the OpenAI wire format.
 package llm
 
 import (
@@ -16,33 +9,37 @@ import (
 	"github.com/openai/openai-go/v3/option"
 )
 
-// Message is one entry in a chat conversation.
 type Message struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`
 }
 
-// Client is a thin wrapper over the openai-go SDK.
 type Client struct {
 	cfg config.Config
 	sdk openai.Client
 }
 
-// New returns a Client bound to the supplied configuration.
 func New(cfg config.Config) *Client {
+	return newClient(cfg, cfg.BaseURL, cfg.APIKey)
+}
+
+func NewEmbedder(cfg config.Config) *Client {
+	return newClient(cfg, cfg.EmbeddingBaseURL, cfg.EmbeddingAPIKey)
+}
+
+func newClient(cfg config.Config, baseURL, apiKey string) *Client {
 	opts := []option.RequestOption{}
 
 	if cfg.BaseURL != "" {
-		opts = append(opts, option.WithBaseURL(cfg.BaseURL))
+		opts = append(opts, option.WithBaseURL(baseURL))
 	}
 	if cfg.APIKey != "" {
-		opts = append(opts, option.WithAPIKey(cfg.APIKey))
+		opts = append(opts, option.WithAPIKey(apiKey))
 	}
 
 	return &Client{cfg: cfg, sdk: openai.NewClient(opts...)}
 }
 
-// ChatStream is the streaming counterpart to Chat.
 func (c *Client) ChatStream(ctx context.Context, messages []Message, onDelta func(string)) (Message, error) {
 	stream := c.sdk.Chat.Completions.NewStreaming(ctx, openai.ChatCompletionNewParams{
 		Model:    c.cfg.Model,
@@ -76,10 +73,8 @@ func (c *Client) ChatStream(ctx context.Context, messages []Message, onDelta fun
 	}
 
 	return Message{Role: role, Content: content.String()}, nil
-
 }
 
-// toSDKMessages converts our role-tagged Message slice to the SDK's param-union form.
 func toSDKMessages(messages []Message) []openai.ChatCompletionMessageParamUnion {
 	out := make([]openai.ChatCompletionMessageParamUnion, 0, len(messages))
 
