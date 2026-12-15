@@ -11,6 +11,7 @@ import (
 	"ragGO/rag"
 	"ragGO/vector"
 	"ragGO/vector/pgvector"
+	"ragGO/web"
 	"sync"
 )
 
@@ -54,6 +55,27 @@ func Run(parent context.Context, cfg config.Config) error {
 			TopK:     5,
 			Rewriter: rag.NewRewriter(client),
 		})
+	}
+
+	if cfg.HTTPAddr != "" {
+		srv, err := web.New(client, embedder, retriever, web.Options{
+			Addr:             cfg.HTTPAddr,
+			SystemPromptFile: cfg.SystemPromptFile,
+			Store:            store,
+			ProcessedDir:     cfg.ProcessedDir,
+			ImagesDir:        cfg.ImageDir,
+		})
+
+		if err != nil {
+			logger.Printf("webserver disabled: %v", err)
+		} else {
+			wg.Go(func() {
+				if err := srv.Run(ctx, cfg.HTTPAddr); err != nil && ctx.Err() == nil {
+					logger.Printf("web server stopped: %v", err)
+				}
+			})
+			logger.Printf("web chat at http://localhost%s/chat", cfg.HTTPAddr)
+		}
 	}
 
 	replErr := chat.RunREPL(ctx, client, retriever, chat.Options{

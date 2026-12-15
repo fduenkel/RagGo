@@ -6,11 +6,9 @@ import (
 	"strings"
 )
 
-const contextPreamble = `
-	Use the following exerpts from the document collection to answer the question. Cite sources
-	by filename when you draw from them. If the excerpts do not adress the question, say so before
-	answering from general knowledge.
-`
+const contextPreamble = `Use the following exerpts from the document collection to answer the question. Cite sources
+	by filename when you draw from them. If the excerpts do not adress the question, say so before answering from general
+	knowledge.`
 
 const unknownSource = "(unknown source)"
 
@@ -28,6 +26,12 @@ func formatContext(hits []vector.Result) string {
 		if source == "" {
 			source = unknownSource
 		}
+
+		if h.Metadata["type"] == "image" && h.Metadata["image_path"] != "" {
+			fmt.Fprintf(&sb, "[%d] Source: %s [image:%s] (similarity %.2f)\n%s\n\n", i+1, source, h.Metadata["image_path"], h.Score, h.Content)
+			continue
+		}
+
 		fmt.Fprintf(&sb, "[%d] Source: %s (similarity %.2f)\n%s\n\n", i+1, source, h.Score, h.Content)
 	}
 

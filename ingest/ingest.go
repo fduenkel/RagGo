@@ -35,11 +35,11 @@ func processOne(ctx context.Context, path string, opts Options, embedder llm.Emb
 		return fmt.Errorf("read: %w", err)
 	}
 
-	_, err = processContent(ctx, filepath.Base(path), raw, opts, embedder, store)
+	_, err = ProcessContent(ctx, filepath.Base(path), raw, opts, embedder, store)
 	return err
 }
 
-func processContent(
+func ProcessContent(
 	ctx context.Context,
 	source string,
 	content []byte,
@@ -110,6 +110,10 @@ func processContent(
 	}
 
 	return len(chunks), nil
+}
+
+func IsSupported(name string) bool {
+	return supportedFormat(name)
 }
 
 func supportedFormat(path string) bool {
