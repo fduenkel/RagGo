@@ -16,7 +16,7 @@ services:
             # /var/lib/postgresql/data as in PG 17 and earlier.
             - pgdata:/var/lib/postgresql
         healthcheck:
-            test: ["CMD-SHELL", "pg_isready -U rag -d rag"]
+            test: ["CMD-SHELL", "pg_isready -U ragGo -d ragGo"]
             interval: 5s
             timeout: 3s
             retries: 10
